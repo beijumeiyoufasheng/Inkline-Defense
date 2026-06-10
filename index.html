@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>涂阵守卫 Inkline Defense</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <main class="shell">
+      <section class="game-surface" aria-label="涂阵守卫游戏区域">
+        <header class="topbar">
+          <div class="brand">
+            <span class="brand-mark">ID</span>
+            <div>
+              <h1>涂阵守卫</h1>
+              <p>Inkline Defense</p>
+            </div>
+          </div>
+          <div class="stat-grid" aria-live="polite">
+            <div class="stat">
+              <span>生命</span>
+              <strong id="lifeText">20</strong>
+            </div>
+            <div class="stat">
+              <span>墨水</span>
+              <strong id="inkText">300</strong>
+            </div>
+            <div class="stat">
+              <span>金币</span>
+              <strong id="coinText">100</strong>
+            </div>
+            <div class="stat">
+              <span>波次</span>
+              <strong id="waveText">1/10</strong>
+            </div>
+          </div>
+        </header>
+
+        <div class="board-shell">
+          <aside class="toolbar" aria-label="笔刷工具">
+            <button class="tool is-active" type="button" data-tool="wall" title="墙笔刷">
+              <span class="swatch swatch-wall"></span>
+              <span>墙</span>
+              <small>3</small>
+            </button>
+            <button class="tool" type="button" data-tool="water" title="水笔刷">
+              <span class="swatch swatch-water"></span>
+              <span>水</span>
+              <small>1</small>
+            </button>
+            <button class="tool" type="button" data-tool="fire" title="火笔刷">
+              <span class="swatch swatch-fire"></span>
+              <span>火</span>
+              <small>2</small>
+            </button>
+            <button class="tool" type="button" data-tool="erase" title="擦除地形">
+              <span class="glyph">⌫</span>
+              <span>擦</span>
+              <small>0</small>
+            </button>
+          </aside>
+
+          <div class="canvas-frame">
+            <canvas id="gameCanvas" width="1280" height="720"></canvas>
+            <div id="warning" class="warning" hidden>路径被完全堵死，准备阶段不能开始波次</div>
+          </div>
+
+          <aside class="tower-panel" aria-label="防御塔">
+            <button class="tower is-active" type="button" data-tower="arrow">
+              <span class="tower-icon tower-arrow"></span>
+              <span>箭塔</span>
+              <small>35 金币</small>
+              <span class="tower-stats">攻击 22 · 范围 10 · 攻速快</span>
+            </button>
+            <button class="tower" type="button" data-tower="cannon">
+              <span class="tower-icon tower-cannon"></span>
+              <span>炮塔</span>
+              <small>70 金币</small>
+              <span class="tower-stats">攻击 44 · 范围 8 · 范围伤害</span>
+            </button>
+            <button class="tower" type="button" data-tower="frost">
+              <span class="tower-icon tower-frost"></span>
+              <span>霜塔</span>
+              <small>55 金币</small>
+              <span class="tower-stats">攻击 10 · 范围 9 · 减速</span>
+            </button>
+            <button class="tower" type="button" data-tower="spark">
+              <span class="tower-icon tower-spark"></span>
+              <span>电塔</span>
+              <small>90 金币</small>
+              <span class="tower-stats">攻击 30 · 范围 7 · 连锁</span>
+            </button>
+            <button id="placeTowerButton" class="panel-button" type="button">放置塔模式</button>
+            <p class="tower-hint">放置塔模式下，地图上会预览攻击范围和攻击力。每个 8x8 区块最多 2 座塔。</p>
+            <button id="clearButton" class="panel-button ghost" type="button">清空墨迹</button>
+          </aside>
+        </div>
+
+        <footer class="bottombar">
+          <div class="wave-brief">
+            <strong id="phaseText">准备阶段</strong>
+            <span id="wavePreviewText">下一波：8 普通，0 重甲</span>
+          </div>
+          <div class="action-row">
+            <button id="startButton" class="primary-action" type="button">开始波次</button>
+            <button id="replayButton" class="secondary-action" type="button">回放绘制</button>
+          </div>
+        </footer>
+
+        <section id="gameplayGuide" class="gameplay-guide" aria-label="玩法说明">
+          <div class="guide-head">
+            <strong>玩法说明</strong>
+            <span>目标：守住 10 波敌人，生命归零则失败</span>
+          </div>
+          <div class="guide-grid">
+            <article class="guide-item">
+              <b>1. 画防线</b>
+              <p>按住鼠标或触控在地图上拖动。墙会阻挡敌人，水会减速，火会持续伤害；水和火不会让虚线绕开，擦除和清空会返还墨水。</p>
+            </article>
+            <article class="guide-item">
+              <b>2. 看路径</b>
+              <p>金色虚线是敌人路线。路径被堵死时会出现红色提示，准备阶段不能开始波次；战斗中重甲敌人会破墙。</p>
+            </article>
+            <article class="guide-item">
+              <b>3. 建塔</b>
+              <p>选择箭塔、炮塔、霜塔或电塔，点击放置塔模式后在空地建造。每个 8x8 区块最多 2 座塔，避免单点堆塔。</p>
+            </article>
+            <article class="guide-item">
+              <b>4. 开始波次</b>
+              <p>准备好后点击开始波次。怪物生命和速度会逐波提升，后续波次会开放额外入口路线，并出现迅捷怪、盾兵、抗性怪免疫减速和首领怪；守住 10 波通关后会出现胜利提示。</p>
+            </article>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <script type="module" src="./src/app.mjs"></script>
+  </body>
+</html>

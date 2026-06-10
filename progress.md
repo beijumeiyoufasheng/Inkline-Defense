@@ -1,0 +1,92 @@
+# 涂阵守卫实现进度
+
+## 2026-06-09
+- 读取技能流程：brainstorming、planning-with-files-zh、test-driven-development、frontend-design、verification-before-completion。
+- 读取设计文档，确认目标是浏览器 Canvas 原型。
+- 检查目录：无现有代码、无 git 仓库。
+- 建立 `task_plan.md`、`findings.md`、`progress.md` 三个规划文件。
+- 按 TDD 写入 `tests/core.test.mjs`，首次运行失败于 `src/core.mjs` 缺少导出，确认红灯。
+- 创建 `src/core.mjs`，实现 TerrainGrid、笔刷栅格化、墨水计费、A*、敌人移动、塔攻击和波次队列。
+- 首轮核心测试暴露敌人跨格时未结算水/火效果；改为小步进积分后测试通过。
+- 创建 `index.html`、`styles.css`、`src/app.mjs`，实现 Canvas 游戏界面、绘制交互、堵路提示、敌人波次、塔放置、金币生命墨水和绘制回放。
+- 创建 `server.mjs` 作为本地静态服务；第一次内联启动服务失败，原因是 PowerShell 参数/后台进程不可观察导致端口未监听，改为显式文件后 HTTP 验证返回 200。
+- 验证通过：
+  - `node --test tests/core.test.mjs`：4/4 pass。
+  - `node --check src/core.mjs`：exit 0。
+  - `node --check src/app.mjs`：exit 0。
+  - `node --check server.mjs`：exit 0。
+- 本地试玩地址：`http://127.0.0.1:4173/`。
+- 根据反馈“具体玩法要加载页面上”，新增 `tests/page-content.test.mjs`，先确认页面缺少玩法说明时测试失败。
+- 在 `index.html` 增加 `#gameplayGuide` 玩法说明面板，写入目标、画防线、路径规则、建塔、波次和回放说明；在 `styles.css` 增加对应响应式样式。
+- 追加验证通过：
+  - `node --test tests/page-content.test.mjs`：1/1 pass。
+  - `node --test tests/core.test.mjs`：4/4 pass。
+  - `node --check src/app.mjs`、`node --check src/core.mjs`、`node --check server.mjs`：exit 0。
+  - `http://127.0.0.1:4173/`：HTTP 200。
+- 根据反馈“放置塔需要预览攻击范围和攻击力”，先扩展 `tests/page-content.test.mjs`，确认塔面板缺少属性展示时失败。
+- 在 `index.html` 塔按钮中显示箭塔/炮塔的金币、攻击、范围和攻速/范围伤害信息，并提示放置塔模式会在地图预览攻击范围和攻击力。
+- 在 `src/app.mjs` 增加 `renderTowerPlacementPreview`，放置塔模式下根据鼠标所在格显示半透明攻击范围圆、塔位点、攻击/范围标签，以及不可放置原因。
+- 塔预览验证通过：
+  - `node --test tests/page-content.test.mjs`：2/2 pass。
+  - `node --test tests/core.test.mjs`：4/4 pass。
+  - `node --check src/app.mjs`、`node --check src/core.mjs`、`node --check server.mjs`：exit 0。
+  - `http://127.0.0.1:4173/`：HTTP 200。
+- 根据反馈“清空墨迹或者擦掉墨迹应该要返回墨水”，先扩展 `tests/core.test.mjs` 覆盖擦除返还、全清返还、重复擦除不重复返还，以及重涂格子按累计投入返还。
+- 在 `src/core.mjs` 增加 `clearPaintedCells`，并为地形格增加 `inkInvested`，每次有效重涂都会累计该格投入的墨水。
+- 在 `src/app.mjs` 中让擦除笔刷和清空墨迹按钮调用 `clearPaintedCells`，把返还墨水加回 `state.ink`，并显示“返还 X 墨水”的浮动提示。
+- 在 `index.html` 的玩法说明中补充“擦除和清空会返还墨水”。
+- 返还墨水验证通过：
+  - `node --test tests/core.test.mjs`：7/7 pass。
+  - `node --test tests/page-content.test.mjs`：2/2 pass。
+  - `node --check src/core.mjs`、`node --check src/app.mjs`、`node --check server.mjs`：exit 0。
+  - `http://127.0.0.1:4173/`：HTTP 200。
+- 根据反馈“火和水放在虚线上不应该导致虚线重新构造”，新增核心测试，确认水/火铺在路径上后 `findPath` 仍返回原路径。
+- 修改 `src/core.mjs`：`findPath` 现在只用墙和障碍决定可通行性，路径代价只按几何距离计算；水/火的 `moveCost` 和伤害仍保留给 `stepEnemy` 结算。
+- 更新 `index.html` 玩法说明：水和火不会让虚线绕开，只在敌人经过时生效。
+- 水火不改路验证通过：
+  - `node --test tests/core.test.mjs`：8/8 pass。
+  - `node --test tests/page-content.test.mjs`：2/2 pass。
+  - `node --check src/core.mjs`、`node --check src/app.mjs`、`node --check server.mjs`：exit 0。
+  - `http://127.0.0.1:4173/`：HTTP 200。
+- 根据反馈“回放绘制点击后无反应，且无法取消弹窗”，按调试流程定位：
+  - 根因 1：绘制事件用页面运行后的绝对 `performance.now()/1000` 时间记录，回放从 0 开始计时，导致需要等待页面已运行时长后才开始显示。
+  - 根因 2：`startReplay()` 没有“正在回放则取消”的分支，按钮文案也不会切换。
+- 在 `src/core.mjs` 增加 `normalizeReplayEvents`，把可播放事件筛出并以第一条可播放事件为 0 秒归一化。
+- 在 `src/app.mjs` 中让回放按钮支持开关：未回放时启动，回放中点击关闭；按钮文案在“回放绘制/关闭回放”之间切换。
+- 回放面板增加事件进度显示，结束后短暂停留并自动关闭。
+- 回放修复验证通过：
+  - `node --test tests/core.test.mjs`：9/9 pass。
+  - `node --test tests/page-content.test.mjs`：2/2 pass。
+  - `node --check src/core.mjs`、`node --check src/app.mjs`、`node --check server.mjs`：exit 0。
+  - `http://127.0.0.1:4173/`：HTTP 200。
+- 根据反馈扩展中后期塔防规则：
+  - 通关后增加 Canvas 覆盖提示“通关成功”，失败时提示“防线失守”。
+  - 每个 8x8 区块最多 2 座塔，放置预览和实际放置都会提示“本区塔已满”。
+  - 敌人属性随波次缩放：生命、速度、奖励递增。
+  - 第 4 波开放上路入口，第 7 波开放下路入口，多入口路径都会显示，敌人按入口轮换生成。
+  - 新增霜塔和电塔：霜塔减速，电塔连锁攻击。
+- 扩展测试：
+  - `tests/core.test.mjs` 增加波次缩放、多入口解锁、塔区限制、新塔类型测试。
+  - `tests/page-content.test.mjs` 增加新塔与新规则页面说明测试。
+- 扩展验证通过：
+  - `node --test tests/core.test.mjs`：13/13 pass。
+  - `node --test tests/page-content.test.mjs`：3/3 pass。
+  - `node --check src/core.mjs`、`node --check src/app.mjs`、`node --check server.mjs`：exit 0。
+  - `http://127.0.0.1:4173/`：HTTP 200。
+- 根据反馈“怪物品种增加，随着难度增高增加免疫减速怪物，难度再加点”，扩展敌人族群与难度：
+  - 新增迅捷怪：速度高、血量低。
+  - 新增盾兵：带伤害减免，抗直接输出。
+  - 新增抗性怪：免疫水地形减速和霜塔减速。
+  - 新增首领怪：高血量、高扣血、可破墙并带减伤和减速抗性。
+  - 波次表加强：第 3 波开始混入迅捷怪，第 5 波混入盾兵，第 7 波混入抗性怪，第 10 波加入首领，后期数量和生成间隔都更激进。
+  - 难度缩放提高：生命和速度随波次增长更明显。
+  - 波次预告现在显示全部敌人类型数量；Canvas 敌人圆点显示“普/迅/甲/盾/抗/首”标识。
+- 新增测试：
+  - 后期波次包含更多敌人品种与更高数量。
+  - 抗性怪经过水和被霜塔命中后不会被减速。
+  - 页面说明包含迅捷怪、盾兵、抗性怪免疫减速和首领怪。
+- 怪物扩展验证通过：
+  - `node --test tests/core.test.mjs`：15/15 pass。
+  - `node --test tests/page-content.test.mjs`：4/4 pass。
+  - `node --check src/core.mjs`、`node --check src/app.mjs`、`node --check server.mjs`：exit 0。
+  - `http://127.0.0.1:4173/`：HTTP 200。
